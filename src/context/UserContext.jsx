@@ -1,12 +1,13 @@
 import React, { createContext, useRef, useState } from "react";
 import run from "../gemini";
+import tts from "../tts";
+import stt from "../stt";
 import { useNavigate } from "react-router-dom";
 
 export const datacontext = createContext();
 
 function UserContext({ children }) {
     const isListening = useRef(false);
-    const recognitionRef = useRef(null);
     const [messages, setMessages] = useState([]);
     const [status, setStatus] = useState("Idle");
     const navigate = useNavigate();
@@ -14,27 +15,25 @@ function UserContext({ children }) {
     const BACKEND_URL = import.meta.env.VITE_BACKEND_URL;
 
     function speak(text) {
-        if (isListening.current && recognitionRef.current) {
-            recognitionRef.current.stop();
+        // Pause listening while the assistant speaks so the mic doesn't capture
+        // the synthesized audio. Both the STT and TTS layers are
+        // provider-agnostic; the active TTS provider (60db or browser) only
+        // signals when playback finishes, and we resume STT then.
+        if (isListening.current) {
+            stt.pause();
             setStatus("Speaking");
         }
 
-        const text_speak = new SpeechSynthesisUtterance(text);
-        text_speak.volume = 1;
-        text_speak.rate = 1;
-        text_speak.pitch = 1;
-        text_speak.lang = "en-GB";
-
-        text_speak.onend = () => {
-            if (isListening.current && recognitionRef.current) {
-                recognitionRef.current.start();
+        const handleEnd = () => {
+            if (isListening.current) {
+                stt.resume();
                 setStatus("Listening");
             } else {
                 setStatus("Idle");
             }
         };
 
-        window.speechSynthesis.speak(text_speak);
+        tts.speak(text, { onEnd: handleEnd });
     }
 
     async function aiResponse(prompt) {
@@ -47,52 +46,26 @@ function UserContext({ children }) {
         speak(cleanedText);
     }
 
-    if (!recognitionRef.current) {
-        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-        const recognition = new SpeechRecognition();
-        recognition.continuous = true;
-        recognition.interimResults = false;
-        recognition.lang = "en-US";
-
-        recognition.onstart = () => {
-            setStatus("Listening");
-            console.log("Recognition started");
-        };
-
-        recognition.onresult = (e) => {
-            const currentIndex = e.resultIndex;
-            const transcript = e.results[currentIndex][0].transcript;
-            console.log("Patient said:", transcript);
-            aiResponse(transcript);
-        };
-
-        recognition.onend = () => {
-            console.log("Recognition ended");
-            if (isListening.current) {
-                recognition.start();
-            } else {
-                setStatus("Idle");
-            }
-        };
-
-        recognition.onerror = (e) => {
-            console.error("Recognition error:", e.error);
-            setStatus("Idle");
-        };
-
-        recognitionRef.current = recognition;
-    }
-
     function connect() {
         isListening.current = true;
-        recognitionRef.current.start();
+        setStatus("Listening");
+        stt.start({
+            onResult: (transcript) => {
+                console.log("Patient said:", transcript);
+                aiResponse(transcript);
+            },
+            onError: (err) => {
+                console.error("STT error:", err);
+                setStatus("Idle");
+            },
+        });
         console.log("Mic started");
     }
 
     async function disconnect() {
         isListening.current = false;
-        recognitionRef.current.stop();
-        window.speechSynthesis.cancel();
+        stt.stop();
+        tts.cancel();
         setStatus("Idle");
         console.log("Mic stopped");
 
