@@ -1,0 +1,25 @@
+# Web framework / server
+fastapi
+uvicorn
+pydantic
+python-multipart  # required by FastAPI for /stt file uploads
+
+# Database
+psycopg2-binary
+
+# Config
+python-dotenv
+
+# HTTP client (60db TTS proxy in tts.py)
+requests
+
+# AI / LLM agents
+langchain
+langchain-openai
+langgraph
+openai
+
+# Embeddings / vector search
+sentence-transformers
+faiss-cpu
+numpy

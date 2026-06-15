@@ -11,6 +11,12 @@ class AppointmentRequest(BaseModel):
     slot_id: int
     reason: str
 
+class TTSRequest(BaseModel):
+    text: str
+    voice_id: Optional[str] = None
+    speed: Optional[float] = None
+    output_format: Optional[str] = None
+
 class PatientDetailsResponse(BaseModel):
     name: str
     date_of_birth: str

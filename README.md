@@ -229,6 +229,11 @@ FRONTEND_ORIGIN=http://localhost:5173
 # AI API Keys
 OPENAI_API_KEY=your_openai_api_key_here
 GEMINI_API_KEY=your_gemini_api_key_here
+
+# 60db voice provider (key stays server-side; proxied via /tts and /stt)
+SIXTYDB_API_KEY=your_60db_api_key_here
+# Optional TTS: SIXTYDB_VOICE_ID, SIXTYDB_OUTPUT_FORMAT (mp3|wav|ogg|flac), SIXTYDB_BASE_URL
+# Optional STT: SIXTYDB_STT_LANGUAGE (default "auto", or an ISO 639-1 code like "en")
 ```
 
 #### Start Backend Server
@@ -253,7 +258,26 @@ VITE_GEMINI_API_KEY=your_gemini_api_key_here
 
 # Payment Configuration
 VITE_RAZORPAY_KEY_ID=your_razorpay_key_id_here
+
+# TTS provider: "sixtydb" (default, via backend /tts proxy) or "browser" (Web Speech API)
+VITE_TTS_PROVIDER=sixtydb
+
+# STT provider: "browser" (default, real-time Web Speech API) or "sixtydb" (60db via /stt)
+VITE_STT_PROVIDER=browser
 ```
+
+> **Voice output (TTS):** The assistant's spoken replies go through a pluggable
+> provider layer in `src/tts/`. By default it uses **60db** (synthesized by the
+> backend `/tts` proxy so the API key never reaches the browser). Set
+> `VITE_TTS_PROVIDER=browser` to fall back to the built-in Web Speech API, which
+> needs no key.
+>
+> **Voice input (STT):** Speech recognition is also pluggable, in `src/stt/`. It
+> defaults to the browser **Web Speech API** (real-time, no key). Set
+> `VITE_STT_PROVIDER=sixtydb` to instead transcribe with **60db**: the mic is
+> segmented into utterances (energy-based VAD) and each clip is sent to the
+> backend `/stt` proxy, which holds the API key. The browser path remains the
+> default because it streams in real time and needs no recording round-trip.
 
 #### Start Development Server
 ```bash
